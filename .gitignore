@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Production build
+dist/
+dist-ssr/
+
+# Environment variables (never commit secrets)
+.env
+.env.local
+.env.*.local
+
+# Vercel local cache
+.vercel/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
