@@ -6,7 +6,12 @@ import FormField from "../../components/FormField";
 const inputClass =
   "min-h-12 w-full rounded-xl border border-[#DCE4D6] bg-[#F9F8F2] px-4 text-sm text-[#203B2B] outline-none focus:border-[#245B3F] focus:ring-2 focus:ring-[#A9C5A0]";
 
-export default function ProfileEditForm({ user, onSave, onCancel }) {
+export default function ProfileEditForm({
+  user,
+  saving = false,
+  onSave,
+  onCancel,
+}) {
   const [formData, setFormData] = useState({
     name: user.name || "",
     state: user.state || "Punjab",
@@ -31,7 +36,7 @@ export default function ProfileEditForm({ user, onSave, onCancel }) {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const parsed = farmerProfileSchema.safeParse(formData);
 
@@ -45,7 +50,7 @@ export default function ProfileEditForm({ user, onSave, onCancel }) {
       return;
     }
 
-    onSave(parsed.data);
+    await onSave(parsed.data);
   };
 
   return (
@@ -60,7 +65,7 @@ export default function ProfileEditForm({ user, onSave, onCancel }) {
             Edit Farmer Profile
           </h2>
           <p className="mt-1 text-sm text-[#607064]">
-            Update your details in React state (Krishi ID {user.krishiId} remains fixed).
+            Update your details in MongoDB (Krishi ID {user.krishiId} remains fixed).
           </p>
         </div>
       </div>
@@ -170,9 +175,8 @@ export default function ProfileEditForm({ user, onSave, onCancel }) {
         </FormField>
 
         <FormField
-          label="Gmail Address"
+          label="Gmail Address (Optional)"
           htmlFor="pe-gmail"
-          required
           error={errors.gmail}
         >
           <input
@@ -181,14 +185,14 @@ export default function ProfileEditForm({ user, onSave, onCancel }) {
             type="email"
             value={formData.gmail}
             onChange={handleChange}
+            placeholder="Optional"
             className={inputClass}
           />
         </FormField>
 
         <FormField
-          label="WhatsApp Number"
+          label="WhatsApp Number (Optional)"
           htmlFor="pe-whatsapp"
-          required
           error={errors.whatsapp}
         >
           <input
@@ -198,6 +202,7 @@ export default function ProfileEditForm({ user, onSave, onCancel }) {
             maxLength={10}
             value={formData.whatsapp}
             onChange={handleChange}
+            placeholder="Optional"
             className={`${inputClass} font-mono`}
           />
         </FormField>
@@ -206,14 +211,16 @@ export default function ProfileEditForm({ user, onSave, onCancel }) {
       <div className="mt-7 flex flex-wrap gap-3">
         <button
           type="submit"
-          className="rounded-xl bg-[#245B3F] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#19442D]"
+          disabled={saving}
+          className="rounded-xl bg-[#245B3F] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#19442D] disabled:cursor-wait disabled:opacity-60"
         >
-          Save Profile Changes
+          {saving ? "Saving Changes..." : "Save Profile Changes"}
         </button>
         <button
           type="button"
+          disabled={saving}
           onClick={onCancel}
-          className="rounded-xl border border-[#C8D6BF] bg-white px-6 py-3 text-sm font-semibold text-[#203B2B] transition hover:bg-[#F5F1E6]"
+          className="rounded-xl border border-[#C8D6BF] bg-white px-6 py-3 text-sm font-semibold text-[#203B2B] transition hover:bg-[#F5F1E6] disabled:opacity-60"
         >
           Cancel
         </button>

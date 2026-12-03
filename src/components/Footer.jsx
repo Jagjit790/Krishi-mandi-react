@@ -6,9 +6,7 @@ export default function Footer() {
       <div className="mx-auto flex max-w-7xl flex-col gap-4 text-sm text-[#607064] sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-semibold text-[#245B3F]">🌾 Krishi Saathi</p>
-          <p className="mt-1 text-xs text-[#718074]">
-            Krishi Saathi (React + Vite) • Live mandi prices via data.gov.in • Demo Auth &amp; Your Crops in React state.
-          </p>
+          
         </div>
 
         <div className="flex flex-wrap gap-4 text-xs font-medium text-[#203B2B]">

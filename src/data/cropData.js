@@ -103,7 +103,7 @@ export const cropCatalog = [
       "Sri Muktsar Sahib",
       "Faridkot",
     ],
-    note: "Low water need and a useful alternative to wheat. Check sample mandi prices before sowing.",
+    note: "Low water need and a useful alternative to wheat. Check live mandi prices before sowing.",
   },
   {
     id: "chickpea",

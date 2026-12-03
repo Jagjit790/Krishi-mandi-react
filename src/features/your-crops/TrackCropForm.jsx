@@ -75,7 +75,7 @@ export default function TrackCropForm({
       </h2>
       <p className="mt-1 text-xs text-[#607064]">
         Select a Punjab district and crop to fetch live government prices via
-        Cloudflare Worker and store it in your session watchlist.
+        Cloudflare Worker and save it to your MongoDB watchlist.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-4 grid gap-4 sm:grid-cols-12">

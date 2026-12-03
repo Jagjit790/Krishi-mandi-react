@@ -1,15 +1,21 @@
 import { useMemo, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { useTrackedCrops } from "../hooks/useTrackedCrops";
-import DemoBanner from "../components/DemoBanner";
+import InfoBanner from "../components/InfoBanner";
 import EmptyState from "../components/EmptyState";
 import TrackCropForm from "../features/your-crops/TrackCropForm";
 import TrackedCropCard from "../features/your-crops/TrackedCropCard";
 
 export default function YourCropsPage() {
   const { currentUser } = useAuth();
-  const { trackedCrops, addTrackedCrop, deleteTrackedCrop, refreshTrackedCrop } =
-    useTrackedCrops();
+  const {
+    trackedCrops,
+    cropsLoading,
+    cropsError,
+    addTrackedCrop,
+    deleteTrackedCrop,
+    refreshTrackedCrop,
+  } = useTrackedCrops();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [refreshingId, setRefreshingId] = useState(null);
@@ -28,9 +34,16 @@ export default function YourCropsPage() {
     return res;
   };
 
-  const handleDeleteCrop = (id, cropName) => {
-    deleteTrackedCrop(id);
-    showFeedback(`Removed ${cropName} from Your Crops.`, "info");
+  const handleDeleteCrop = async (id, cropName) => {
+    try {
+      await deleteTrackedCrop(id);
+      showFeedback(`Removed ${cropName} from Your Crops.`, "info");
+    } catch (err) {
+      showFeedback(
+        err.message || `Could not remove ${cropName}.`,
+        "error"
+      );
+    }
   };
 
   const handleRefreshCrop = async (id, cropName) => {
@@ -64,17 +77,14 @@ export default function YourCropsPage() {
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-12">
       <div className="flex flex-col justify-between gap-4 border-b border-[#DCE4D6] pb-6 md:flex-row md:items-end">
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#C8D6BF] bg-white/70 px-3.5 py-1 text-xs font-semibold text-[#56815D]">
-            <span className="h-2 w-2 rounded-full bg-[#245B3F]" />
-            Live Prices + Session Watchlist
-          </span>
+          
           <h1 className="mt-2 flex items-center gap-3 text-3xl font-bold tracking-tight sm:text-4xl">
             <span>Your Crops</span>
             <span>🌾</span>
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-[#607064]">
             Add crops to monitor live government mandi prices fetched via the
-            Cloudflare Worker, refresh rates, or remove items from your session.
+            Cloudflare Worker, refresh rates, or manage your saved crops in MongoDB.
           </p>
         </div>
 
@@ -89,10 +99,21 @@ export default function YourCropsPage() {
         )}
       </div>
 
-      <DemoBanner
-        title="Session-Only Watchlist (No Database Persistence Yet)"
-        description="Crop prices shown here are live from data.gov.in via Cloudflare Worker. However, your saved crop list is stored in in-memory React state only and clears on page reload until the separate Express + MongoDB backend is connected."
-      />
+      {!currentUser && (
+        <InfoBanner
+          title="Guest Watchlist Mode"
+          description="You are currently viewing the guest watchlist. Log in with your Krishi ID to store tracked crops privately"
+        />
+      )}
+
+      {cropsError && (
+        <div
+          role="alert"
+          className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+        >
+          {cropsError}
+        </div>
+      )}
 
       {feedback.message && (
         <div
@@ -141,11 +162,15 @@ export default function YourCropsPage() {
       )}
 
       <div className="mt-6">
-        {trackedCrops.length === 0 ? (
+        {cropsLoading ? (
+          <div className="rounded-2xl border border-[#DCE4D6] bg-white p-8 text-center text-sm text-[#607064]">
+            Loading your saved crops...
+          </div>
+        ) : trackedCrops.length === 0 ? (
           <EmptyState
             icon="🌱"
-            title="No crops tracked in this session yet"
-            description="Select a district and crop above to fetch live data.gov.in prices and add it to your session watchlist."
+            title="No crops tracked yet"
+            description="Search any crop in Mandi Prices to save it automatically, or select a district and crop above to track live data.gov.in prices."
           />
         ) : filteredCrops.length === 0 ? (
           <EmptyState

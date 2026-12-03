@@ -96,3 +96,61 @@ export function parseCoordinateString(value) {
   }
   return { lat, lon };
 }
+
+/**
+ * Resolves the user's nearest Punjab district using browser geolocation and
+ * local Punjab district center coordinates.
+ */
+export function getCurrentPunjabDistrict() {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      reject(
+        new Error(
+          "Your browser cannot detect location. Please select your district."
+        )
+      );
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        const detectedDistrict = detectNearestPunjabDistrict(
+          latitude,
+          longitude
+        );
+
+        if (!detectedDistrict) {
+          reject(
+            new Error(
+              "Your detected location appears to be outside Punjab. Please select your district manually."
+            )
+          );
+          return;
+        }
+
+        resolve(detectedDistrict);
+      },
+      (geoError) => {
+        if (geoError.code === 1) {
+          reject(
+            new Error(
+              "Location permission was denied. Please select your district."
+            )
+          );
+          return;
+        }
+        reject(
+          new Error(
+            "Unable to detect your district right now. Please select it manually."
+          )
+        );
+      },
+      {
+        enableHighAccuracy: false,
+        timeout: 15000,
+        maximumAge: 300000,
+      }
+    );
+  });
+}

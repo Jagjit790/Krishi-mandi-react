@@ -1,75 +1,107 @@
-import { useState } from "react";
-import { initialSampleFarmers } from "../data/sampleFarmers";
+import { useCallback, useEffect, useState } from "react";
+import {
+  clearAuthToken,
+  fetchCurrentFarmer,
+  getAuthToken,
+  requestLoginOtp,
+  setAuthToken,
+  signupFarmer,
+  updateFarmerProfile,
+  verifyLoginOtp,
+} from "../services/backendApi";
 import { AuthContext } from "./contextObjects";
 
 /**
- * AuthProvider stores the in-memory demo farmer directory and current logged-in farmer
- * purely in React state (no backend database or real authentication).
+ * AuthProvider manages JWT-backed farmer sessions and syncs farmer profiles
+ * with the Express + MongoDB backend.
  */
 export function AuthProvider({ children }) {
-  const [farmers, setFarmers] = useState(initialSampleFarmers);
   const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(() => Boolean(getAuthToken()));
 
-  const findFarmerByKrishiId = (krishiId) => {
-    const cleanId = String(krishiId || "").trim().toUpperCase();
-    return farmers.find((farmer) => farmer.krishiId === cleanId) || null;
-  };
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token) {
+      setAuthLoading(false);
+      return;
+    }
 
-  const registerFarmer = (formData) => {
-    const randomDigits = Math.floor(100000 + Math.random() * 900000);
-    const krishiId = `KID-${randomDigits}`;
+    let cancelled = false;
 
-    const newFarmer = {
-      id: `farmer-${Date.now()}`,
-      krishiId,
-      name: formData.name.trim(),
-      state: formData.state.trim(),
-      district: formData.district.trim(),
-      block: formData.block.trim(),
-      village: formData.village.trim(),
-      pincode: formData.pincode.trim(),
-      gmail: formData.gmail.trim(),
-      whatsapp: formData.whatsapp.trim(),
+    fetchCurrentFarmer()
+      .then((data) => {
+        if (!cancelled) {
+          setCurrentUser(data.farmer);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          clearAuthToken();
+          setCurrentUser(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setAuthLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
     };
+  }, []);
 
-    // Immutable state update using spread syntax
-    setFarmers((prev) => [newFarmer, ...prev]);
-    return newFarmer;
-  };
+  const registerFarmer = useCallback(async (formData) => {
+    const data = await signupFarmer(formData);
+    return { farmer: data.farmer, token: data.token };
+  }, []);
 
-  const loginFarmer = (farmer) => {
+  const requestOtp = useCallback(async (krishiId) => {
+    return requestLoginOtp(krishiId);
+  }, []);
+
+  const verifyOtpAndLogin = useCallback(async ({ krishiId, otp }) => {
+    const data = await verifyLoginOtp({ krishiId, otp });
+    setAuthToken(data.token);
+    setCurrentUser(data.farmer);
+    return data.farmer;
+  }, []);
+
+  const loginWithToken = useCallback((farmer, token) => {
+    if (token) {
+      setAuthToken(token);
+    }
     setCurrentUser(farmer);
-  };
+  }, []);
 
-  const updateProfile = (updatedData) => {
-    if (!currentUser) return;
+  const refreshProfile = useCallback(async () => {
+    const data = await fetchCurrentFarmer();
+    setCurrentUser(data.farmer);
+    return data.farmer;
+  }, []);
 
-    const updatedFarmer = {
-      ...currentUser,
-      ...updatedData,
-    };
+  const updateProfile = useCallback(async (updatedData) => {
+    const data = await updateFarmerProfile(updatedData);
+    setCurrentUser(data.farmer);
+    return data.farmer;
+  }, []);
 
-    setCurrentUser(updatedFarmer);
-    setFarmers((prev) =>
-      prev.map((item) =>
-        item.krishiId === currentUser.krishiId ? updatedFarmer : item
-      )
-    );
-  };
-
-  const logout = () => {
+  const logout = useCallback(() => {
+    clearAuthToken();
     setCurrentUser(null);
-  };
+  }, []);
 
   return (
     <AuthContext.Provider
       value={{
-        farmers,
         currentUser,
         isAuthenticated: Boolean(currentUser),
-        findFarmerByKrishiId,
+        authLoading,
         registerFarmer,
-        loginFarmer,
+        requestOtp,
+        verifyOtpAndLogin,
+        loginWithToken,
+        refreshProfile,
         updateProfile,
         logout,
       }}

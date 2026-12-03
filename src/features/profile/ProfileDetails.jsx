@@ -14,14 +14,18 @@ export default function ProfileDetails({ user, onStartEdit, onLogout }) {
 
   const detailFields = [
     { label: "Farmer Full Name", value: user.name },
-    { label: "Demo Krishi ID", value: user.krishiId, mono: true },
+    { label: "Krishi ID", value: user.krishiId, mono: true },
     { label: "State", value: user.state },
     { label: "District", value: user.district },
     { label: "Block / Tehsil", value: user.block },
     { label: "Village Name", value: user.village },
     { label: "Postal PIN Code", value: user.pincode, mono: true },
-    { label: "Gmail Address", value: user.gmail },
-    { label: "WhatsApp Mobile", value: `+91 ${user.whatsapp}`, mono: true },
+    { label: "Gmail Address", value: user.gmail || "Not added" },
+    {
+      label: "WhatsApp Mobile",
+      value: user.whatsapp ? `+91 ${user.whatsapp}` : "Not added",
+      mono: Boolean(user.whatsapp),
+    },
   ];
 
   return (
@@ -42,7 +46,7 @@ export default function ProfileDetails({ user, onStartEdit, onLogout }) {
 
         <div className="rounded-2xl border border-[#C8D6BF] bg-[#F5F9F2] p-4 text-center sm:text-right">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#56815D]">
-            Krishi ID (Demo)
+            Krishi ID
           </p>
           <div className="mt-1 flex items-center justify-center gap-2 sm:justify-end">
             <span className="font-mono text-xl font-extrabold tracking-wider text-[#245B3F] sm:text-2xl">
@@ -115,7 +119,7 @@ export default function ProfileDetails({ user, onStartEdit, onLogout }) {
           onClick={onLogout}
           className="text-xs font-semibold text-[#8B3A2B] hover:underline sm:text-sm"
         >
-          Log Out of Demo Session
+          Log Out of Session
         </button>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { getCropSuggestions } from "../utils/cropSuggestionLogic";
-import DemoBanner from "../components/DemoBanner";
+import { getCurrentPunjabDistrict } from "../utils/locationHelper";
+import InfoBanner from "../components/InfoBanner";
 import EmptyState from "../components/EmptyState";
 import CropSuggestionForm from "../features/crop-suggestions/CropSuggestionForm";
 import CropSuggestionCard from "../features/crop-suggestions/CropSuggestionCard";
@@ -13,6 +14,8 @@ export default function CropSuggestionsPage() {
     water: "",
   });
 
+  const [detecting, setDetecting] = useState(false);
+  const [locationMessage, setLocationMessage] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
 
@@ -21,7 +24,33 @@ export default function CropSuggestionsPage() {
       ...prev,
       [field]: value,
     }));
+    if (field === "district" && locationMessage) {
+      setLocationMessage("");
+    }
     if (error) setError("");
+  };
+
+  const handleDetectDistrict = async () => {
+    setError("");
+    setLocationMessage("");
+    setDetecting(true);
+
+    try {
+      const detectedDistrict = await getCurrentPunjabDistrict();
+      setFormValues((prev) => ({
+        ...prev,
+        district: detectedDistrict,
+      }));
+      setLocationMessage(
+        `Detected your nearest district: ${detectedDistrict}, Punjab.`
+      );
+    } catch (err) {
+      setError(
+        err.message || "Unable to detect your district. Please select it manually."
+      );
+    } finally {
+      setDetecting(false);
+    }
   };
 
   const handleSubmit = (e) => {
@@ -56,7 +85,7 @@ export default function CropSuggestionsPage() {
         </p>
       </div>
 
-      <DemoBanner
+      <InfoBanner
         title="Curated Agronomic Rules (Static Reference Data)"
         description="Crop suitability rules (season +40, soil +30, water +20/+8, district +10) use curated Punjab guidance rather than a live soil/weather API. Clicking 'Check live mandi prices' queries data.gov.in."
       />
@@ -64,6 +93,9 @@ export default function CropSuggestionsPage() {
       <CropSuggestionForm
         formValues={formValues}
         onFieldChange={handleFieldChange}
+        onDetectDistrict={handleDetectDistrict}
+        detecting={detecting}
+        locationMessage={locationMessage}
         onSubmit={handleSubmit}
         error={error}
       />

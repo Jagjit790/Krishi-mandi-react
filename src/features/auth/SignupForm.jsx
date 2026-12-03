@@ -10,21 +10,23 @@ const inputClass =
 
 export default function SignupForm() {
   const navigate = useNavigate();
-  const { registerFarmer, loginFarmer } = useAuth();
+  const { registerFarmer, loginWithToken } = useAuth();
 
+  // Form State matching Next.js: Name, State, District, PIN code, Village, Block
   const [formData, setFormData] = useState({
     name: "",
     state: "Punjab",
     district: "Ludhiana",
-    block: "",
-    village: "",
     pincode: "",
-    gmail: "",
-    whatsapp: "",
+    village: "",
+    block: "",
   });
 
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [generatedFarmer, setGeneratedFarmer] = useState(null);
+  const [generatedToken, setGeneratedToken] = useState("");
   const [copied, setCopied] = useState(false);
 
   const handleChange = (e) => {
@@ -36,12 +38,24 @@ export default function SignupForm() {
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: "" }));
     }
+    if (submitError) {
+      setSubmitError("");
+    }
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const parsed = farmerProfileSchema.safeParse(formData);
+  const handleCopyId = () => {
+    if (generatedFarmer?.krishiId) {
+      navigator.clipboard?.writeText(generatedFarmer.krishiId);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitError("");
+
+    const parsed = farmerProfileSchema.safeParse(formData);
     if (!parsed.success) {
       const fieldErrors = {};
       parsed.error.errors.forEach((err) => {
@@ -53,37 +67,62 @@ export default function SignupForm() {
     }
 
     setErrors({});
-    const newFarmer = registerFarmer(parsed.data);
-    setGeneratedFarmer(newFarmer);
+    setSubmitting(true);
+
+    try {
+      const { farmer, token } = await registerFarmer(parsed.data);
+      setGeneratedFarmer(farmer);
+      setGeneratedToken(token);
+
+      // Alert generated Krishi ID matching Next.js Signup flow
+      setTimeout(() => {
+        window.alert(
+          `🌾 Registration Successful!\n\nNamaste ${farmer.name}!\nYour Krishi ID has been generated:\n\n👉  ${farmer.krishiId}  👈\n\nPlease save this Krishi ID. You will use it to log in with your dummy OTP.`
+        );
+      }, 100);
+    } catch (err) {
+      setSubmitError(
+        err.message || "Failed to complete registration. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleCopyId = () => {
+  const handleProceedToLogin = () => {
     if (generatedFarmer?.krishiId) {
-      navigator.clipboard?.writeText(generatedFarmer.krishiId);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      navigate(`/login?krishiId=${encodeURIComponent(generatedFarmer.krishiId)}`);
+    } else {
+      navigate("/login");
+    }
+  };
+
+  const handleDirectDashboard = () => {
+    if (generatedFarmer) {
+      loginWithToken(generatedFarmer, generatedToken);
+      navigate("/profile");
     }
   };
 
   if (generatedFarmer) {
     return (
       <div className="w-full max-w-2xl rounded-3xl border border-[#DCE4D6] bg-white p-7 text-center shadow-xl sm:p-10">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E3EBDD] text-3xl text-[#245B3F]">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#E3EBDD] text-3xl text-[#245B3F] shadow-inner">
           ✨
         </div>
         <p className="mt-4 text-xs font-semibold uppercase tracking-[0.2em] text-[#56815D]">
-          Demo Registration Complete
+          Registration Complete
         </p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#203B2B] sm:text-3xl">
           Krishi ID Generated Successfully!
         </h1>
-        <p className="mt-2 text-sm text-[#607064]">
-          Namaste <strong>{generatedFarmer.name}</strong>, your demo profile is stored in React state.
+        <p className="mx-auto mt-2 max-w-md text-sm text-[#607064]">
+          Namaste <strong className="text-[#203B2B]">{generatedFarmer.name}</strong>, your farmer profile has been registered in the database.
         </p>
 
-        <div className="my-6 rounded-2xl border-2 border-[#A9C5A0] bg-[#F5F9F2] p-5">
+        <div className="my-6 rounded-2xl border-2 border-[#A9C5A0] bg-[#F5F9F2] p-5 text-center shadow-sm">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#56815D]">
-            Your Demo Krishi ID
+            Your Official Krishi ID
           </p>
           <div className="mt-2 flex items-center justify-center gap-3">
             <span className="font-mono text-3xl font-extrabold tracking-wider text-[#245B3F]">
@@ -92,35 +131,59 @@ export default function SignupForm() {
             <button
               type="button"
               onClick={handleCopyId}
-              className="rounded-xl border border-[#C8D6BF] bg-white px-3 py-1.5 text-xs font-semibold text-[#245B3F] hover:bg-[#E3EBDD]"
+              className="rounded-xl border border-[#C8D6BF] bg-white px-3 py-1.5 text-xs font-semibold text-[#245B3F] shadow-sm transition hover:bg-[#E3EBDD]"
             >
               {copied ? "✓ Copied!" : "📋 Copy ID"}
             </button>
           </div>
           <p className="mt-2 text-xs text-[#607064]">
-            Linked Demo Channels: {generatedFarmer.whatsapp} (WhatsApp) • {generatedFarmer.gmail}
+            Keep this ID safe. You will use this Krishi ID to log in with an OTP.
           </p>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
+        {/* Summary of Farmer Details (matching Next.js) */}
+        <div className="space-y-1.5 rounded-2xl border border-[#E0E6DA] bg-[#F9F8F2] p-4 text-left text-xs text-[#607064]">
+          <p>
+            <span className="font-semibold text-[#203B2B]">Farmer Name:</span>{" "}
+            {generatedFarmer.name}
+          </p>
+          <p>
+            <span className="font-semibold text-[#203B2B]">State:</span>{" "}
+            {generatedFarmer.state}
+          </p>
+          <p>
+            <span className="font-semibold text-[#203B2B]">District:</span>{" "}
+            {generatedFarmer.district}
+          </p>
+          <p>
+            <span className="font-semibold text-[#203B2B]">Block / Tehsil:</span>{" "}
+            {generatedFarmer.block}
+          </p>
+          <p>
+            <span className="font-semibold text-[#203B2B]">Village:</span>{" "}
+            {generatedFarmer.village}
+          </p>
+          <p>
+            <span className="font-semibold text-[#203B2B]">PIN Code:</span>{" "}
+            {generatedFarmer.pincode}
+          </p>
+        </div>
+
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           <button
             type="button"
-            onClick={() =>
-              navigate(`/login?krishiId=${encodeURIComponent(generatedFarmer.krishiId)}`)
-            }
-            className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-[#245B3F] px-6 py-3 font-semibold text-white transition hover:bg-[#19442D]"
+            onClick={handleProceedToLogin}
+            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#245B3F] px-6 py-3 font-semibold text-white shadow-sm transition hover:bg-[#19442D]"
           >
-            Proceed to Demo OTP Login →
+            <span>Proceed to Login with OTP</span>
+            <span>→</span>
           </button>
           <button
             type="button"
-            onClick={() => {
-              loginFarmer(generatedFarmer);
-              navigate("/profile");
-            }}
-            className="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-[#C8D6BF] bg-white px-6 py-3 font-semibold text-[#203B2B] transition hover:bg-[#F5F1E6]"
+            onClick={handleDirectDashboard}
+            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[#C8D6BF] bg-white px-6 py-3 font-semibold text-[#203B2B] transition hover:bg-[#F5F1E6]"
           >
-            Open Profile Directly
+            <span>Go to Dashboard</span>
           </button>
         </div>
       </div>
@@ -134,17 +197,27 @@ export default function SignupForm() {
           👨‍🌾
         </span>
         <p className="mt-4 text-xs font-semibold uppercase tracking-[0.2em] text-[#56815D]">
-          Demo Farmer Registration
+          Farmer Registration
         </p>
-        <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
+        <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
           Create Farmer Profile
         </h1>
         <p className="mt-2 text-sm text-[#607064]">
-          Enter your details to generate a demo Krishi ID in React state. Validated with Zod.
+          Enter your agricultural details below. Your unique Krishi ID will be automatically generated upon submission.
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
+      {submitError && (
+        <div
+          role="alert"
+          className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          <p className="font-semibold">⚠️ Could not register</p>
+          <p className="mt-1">{submitError}</p>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-6">
         <FormField
           label="Farmer's Full Name"
           htmlFor="su-name"
@@ -256,45 +329,6 @@ export default function SignupForm() {
           </FormField>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            label="Gmail / Email Address"
-            htmlFor="su-gmail"
-            required
-            hint="Used for simulated Gmail OTP preview"
-            error={errors.gmail}
-          >
-            <input
-              id="su-gmail"
-              name="gmail"
-              type="email"
-              value={formData.gmail}
-              onChange={handleChange}
-              placeholder="e.g. farmer@gmail.com"
-              className={inputClass}
-            />
-          </FormField>
-
-          <FormField
-            label="WhatsApp Mobile Number"
-            htmlFor="su-whatsapp"
-            required
-            hint="10-digit Indian mobile number"
-            error={errors.whatsapp}
-          >
-            <input
-              id="su-whatsapp"
-              name="whatsapp"
-              type="tel"
-              maxLength={10}
-              value={formData.whatsapp}
-              onChange={handleChange}
-              placeholder="e.g. 9876543210"
-              className={`${inputClass} font-mono`}
-            />
-          </FormField>
-        </div>
-
         <FormField
           label="PIN Code (6 digits)"
           htmlFor="su-pincode"
@@ -315,17 +349,20 @@ export default function SignupForm() {
 
         <button
           type="submit"
-          className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#245B3F] px-6 py-3.5 font-semibold text-white shadow-md transition hover:bg-[#19442D]"
+          disabled={submitting}
+          className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#245B3F] px-6 py-3.5 font-semibold text-white shadow-md transition hover:bg-[#19442D] disabled:cursor-wait disabled:opacity-60"
         >
-          Submit &amp; Generate Demo Krishi ID ↗
+          {submitting
+            ? "Generating Krishi ID..."
+            : "Submit & Generate Krishi ID ↗"}
         </button>
       </form>
 
       <div className="mt-7 border-t border-[#E0E6DA] pt-5 text-center">
         <p className="text-sm text-[#607064]">
-          Already have a demo Krishi ID?{" "}
+          Already have a Krishi ID?{" "}
           <Link to="/login" className="font-semibold text-[#245B3F] hover:underline">
-            Log in with Demo OTP
+            Log in with OTP
           </Link>
         </p>
       </div>

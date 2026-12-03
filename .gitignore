@@ -9,6 +9,7 @@ dist-ssr/
 .env
 .env.local
 .env.*.local
+server/.env
 
 # Vercel local cache
 .vercel/

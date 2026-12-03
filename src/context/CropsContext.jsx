@@ -1,68 +1,61 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "../hooks/useAuth";
 import { fetchMandiPrices } from "../services/mandiApi";
+import {
+  fetchTrackedCrops,
+  removeTrackedCrop,
+  saveTrackedCrop,
+} from "../services/backendApi";
 import { CropsContext } from "./contextObjects";
 
-function summarizeLiveRecords(records, fallbackCrop, districtName, commodityCode = "") {
-  const validModals = records
-    .map((r) => r.modalPrice)
-    .filter(Number.isFinite);
-  const validMins = records.map((r) => r.minPrice).filter(Number.isFinite);
-  const validMaxs = records.map((r) => r.maxPrice).filter(Number.isFinite);
-
-  const first = records[0] || null;
-  const timeLabel = new Date().toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-  return {
-    crop: first?.commodity || fallbackCrop,
-    commodityCode: first?.commodityCode || commodityCode,
-    district: districtName,
-    market: first?.market || `${districtName} Mandi`,
-    modalPrice: validModals.length
-      ? Math.round(
-          validModals.reduce((sum, val) => sum + val, 0) / validModals.length
-        )
-      : null,
-    minPrice: validMins.length ? Math.min(...validMins) : null,
-    maxPrice: validMaxs.length ? Math.max(...validMaxs) : null,
-    arrivalDate: first?.arrivalDate || "Not reported",
-    lastUpdated:
-      records.length > 0
-        ? `Live data.gov.in fetched at ${timeLabel}`
-        : `No recent data.gov.in records returned (${timeLabel})`,
-    matchingMarkets: records.slice(0, 15),
-  };
+function upsertCropInList(list, savedCrop) {
+  const withoutDuplicate = list.filter((item) => item.id !== savedCrop.id);
+  return [savedCrop, ...withoutDuplicate];
 }
 
 /**
- * Stores tracked crops in in-memory React state for the current session only
- * (does not persist across page reloads without a database backend).
- * Fetches live mandi prices from the Cloudflare Worker via mandiApi.js.
+ * Syncs user-specific tracked crops with the Express + MongoDB backend
+ * while continuing to fetch live market prices from Cloudflare Worker (mandiApi.js).
  */
 export function CropsProvider({ children }) {
+  const { currentUser, authLoading } = useAuth();
   const [trackedCrops, setTrackedCrops] = useState([]);
+  const [cropsLoading, setCropsLoading] = useState(true);
+  const [cropsError, setCropsError] = useState("");
+
+  useEffect(() => {
+    if (authLoading) return;
+
+    let cancelled = false;
+    setCropsLoading(true);
+    setCropsError("");
+
+    fetchTrackedCrops()
+      .then((data) => {
+        if (!cancelled) {
+          setTrackedCrops(Array.isArray(data.crops) ? data.crops : []);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setCropsError(err.message || "Unable to load saved crops from server.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setCropsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, currentUser?.krishiId]);
 
   const addTrackedCrop = useCallback(
     async ({ crop, commodityCode = "", district }) => {
       const cleanCrop = crop.trim();
       const cleanDistrict = district.trim();
-
-      const alreadyExists = trackedCrops.some(
-        (item) =>
-          (commodityCode && item.commodityCode === commodityCode
-            ? true
-            : item.crop.toLowerCase() === cleanCrop.toLowerCase()) &&
-          item.district.toLowerCase() === cleanDistrict.toLowerCase()
-      );
-
-      if (alreadyExists) {
-        return {
-          added: false,
-          message: `${cleanCrop} (${cleanDistrict}) is already in Your Crops.`,
-        };
-      }
 
       const apiResult = await fetchMandiPrices({
         district: cleanDistrict,
@@ -71,32 +64,65 @@ export function CropsProvider({ children }) {
         offset: 0,
       });
 
-      const summary = summarizeLiveRecords(
-        apiResult.records,
-        cleanCrop,
-        cleanDistrict,
-        commodityCode
-      );
+      try {
+        const res = await saveTrackedCrop({
+          crop: apiResult.records[0]?.commodity || cleanCrop,
+          commodityCode: apiResult.records[0]?.commodityCode || commodityCode,
+          district: cleanDistrict,
+          records: apiResult.records,
+          mode: "manual",
+        });
 
-      const newItem = {
-        id: `tc-${Date.now()}`,
-        ...summary,
-      };
+        setTrackedCrops((prev) => upsertCropInList(prev, res.crop));
 
-      setTrackedCrops((prev) => [newItem, ...prev]);
-
-      return {
-        added: true,
-        message:
-          apiResult.records.length > 0
-            ? `Added ${newItem.crop} (${cleanDistrict}) with live data.gov.in prices.`
-            : `Added ${newItem.crop} (${cleanDistrict}), though 0 recent price records were returned.`,
-      };
+        return {
+          added: true,
+          message:
+            apiResult.records.length > 0
+              ? `Saved ${res.crop.crop} (${cleanDistrict}) with live data.gov.in prices.`
+              : `Saved ${res.crop.crop} (${cleanDistrict}), though 0 recent price records were returned.`,
+        };
+      } catch (err) {
+        if (err.status === 409) {
+          return {
+            added: false,
+            message:
+              err.message || `${cleanCrop} (${cleanDistrict}) is already in Your Crops.`,
+          };
+        }
+        throw err;
+      }
     },
-    [trackedCrops]
+    []
   );
 
-  const deleteTrackedCrop = useCallback((id) => {
+  const saveSearchedCrop = useCallback(
+    async ({ crop, commodityCode = "", district, records = [] }) => {
+      const cleanCrop = String(crop || "").trim();
+      const cleanDistrict = String(district || "").trim();
+      if (!cleanCrop || !cleanDistrict || !Array.isArray(records) || records.length === 0) {
+        return;
+      }
+
+      try {
+        const res = await saveTrackedCrop({
+          crop: records[0]?.commodity || cleanCrop,
+          commodityCode: records[0]?.commodityCode || commodityCode,
+          district: cleanDistrict,
+          records,
+          mode: "upsert",
+        });
+
+        setTrackedCrops((prev) => upsertCropInList(prev, res.crop));
+      } catch {
+        // Keep Mandi Prices UI responsive even if backend persistence fails
+      }
+    },
+    []
+  );
+
+  const deleteTrackedCrop = useCallback(async (id) => {
+    await removeTrackedCrop(id);
     setTrackedCrops((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
@@ -112,16 +138,15 @@ export function CropsProvider({ children }) {
         offset: 0,
       });
 
-      const refreshed = summarizeLiveRecords(
-        apiResult.records,
-        target.crop,
-        target.district,
-        target.commodityCode
-      );
+      const res = await saveTrackedCrop({
+        crop: target.crop,
+        commodityCode: target.commodityCode,
+        district: target.district,
+        records: apiResult.records,
+        mode: "upsert",
+      });
 
-      setTrackedCrops((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, ...refreshed } : item))
-      );
+      setTrackedCrops((prev) => upsertCropInList(prev, res.crop));
     },
     [trackedCrops]
   );
@@ -130,7 +155,10 @@ export function CropsProvider({ children }) {
     <CropsContext.Provider
       value={{
         trackedCrops,
+        cropsLoading,
+        cropsError,
         addTrackedCrop,
+        saveSearchedCrop,
         deleteTrackedCrop,
         refreshTrackedCrop,
       }}

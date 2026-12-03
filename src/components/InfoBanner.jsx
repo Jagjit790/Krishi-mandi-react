@@ -1,4 +1,4 @@
-export default function DemoBanner({ title, description }) {
+export default function InfoBanner({ title, description }) {
   return (
     <div
       role="note"

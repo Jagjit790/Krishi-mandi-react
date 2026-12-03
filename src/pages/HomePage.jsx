@@ -72,7 +72,7 @@ export default function HomePage() {
           </h1>
 
           <p className="mt-6 max-w-lg text-lg leading-8 text-[#607064]">
-            Find the right crops for your land, check sample mandi prices, and
+            Find the right crops for your land, check live mandi prices, and
             compare estimated returns before deciding where to sell.
           </p>
 

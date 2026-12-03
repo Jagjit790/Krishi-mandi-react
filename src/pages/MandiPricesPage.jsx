@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { punjabDistricts } from "../data/districts";
 import { useDistrictCrops } from "../hooks/useDistrictCrops";
 import { useMandiPrices } from "../hooks/useMandiPrices";
+import { useTrackedCrops } from "../hooks/useTrackedCrops";
 import {
   buildMandiComparison,
   buildPriceTrend,
@@ -31,6 +32,9 @@ export default function MandiPricesPage() {
   const [locationMessage, setLocationMessage] = useState("");
   const [validationError, setValidationError] = useState("");
   const autoSearchedRef = useRef(false);
+  const savedSearchKeyRef = useRef("");
+
+  const { saveSearchedCrop } = useTrackedCrops();
 
   const {
     crops,
@@ -208,6 +212,41 @@ export default function MandiPricesPage() {
     [cropRecords, latestDate]
   );
 
+  // Automatically save each successful crop search to Your Crops (session watchlist)
+  useEffect(() => {
+    if (status === "idle" || status === "loading") {
+      savedSearchKeyRef.current = "";
+      return;
+    }
+
+    if (
+      status !== "success" ||
+      !activeQuery?.district ||
+      !activeQuery?.crop ||
+      cropRecords.length === 0
+    ) {
+      return;
+    }
+
+    const nextKey = `${activeQuery.district}|${selectedCrop}|${cropRecords.length}`;
+    if (savedSearchKeyRef.current === nextKey) return;
+
+    savedSearchKeyRef.current = nextKey;
+    saveSearchedCrop({
+      crop: selectedCrop,
+      commodityCode: selectedCropCode || cropRecords[0]?.commodityCode || "",
+      district: activeQuery.district,
+      records: cropRecords,
+    });
+  }, [
+    status,
+    activeQuery,
+    cropRecords,
+    selectedCrop,
+    selectedCropCode,
+    saveSearchedCrop,
+  ]);
+
   const cropsMessage =
     district && cropsStatus === "error"
       ? cropsError
@@ -354,9 +393,17 @@ export default function MandiPricesPage() {
                     </p>
                   </div>
 
-                  <span className="rounded-full bg-[#E5EBDD] px-3 py-2 text-xs font-semibold text-[#245B3F]">
-                    {district || "Punjab markets"}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      to="/your-crops"
+                      className="rounded-full border border-[#C8D6BF] bg-[#F5F9F2] px-3 py-2 text-xs font-semibold text-[#245B3F] transition hover:bg-[#EAF2E6]"
+                    >
+                      ✓ Saved to Your Crops →
+                    </Link>
+                    <span className="rounded-full bg-[#E5EBDD] px-3 py-2 text-xs font-semibold text-[#245B3F]">
+                      {district || "Punjab markets"}
+                    </span>
+                  </div>
                 </div>
 
                 <PriceOverview

@@ -8,6 +8,9 @@ const selectClass =
 export default function CropSuggestionForm({
   formValues,
   onFieldChange,
+  onDetectDistrict,
+  detecting = false,
+  locationMessage = "",
   onSubmit,
   error,
 }) {
@@ -18,20 +21,36 @@ export default function CropSuggestionForm({
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField label="District" htmlFor="cs-district" required>
-          <select
-            id="cs-district"
-            name="district"
-            value={formValues.district}
-            onChange={(e) => onFieldChange("district", e.target.value)}
-            className={selectClass}
-          >
-            <option value="">Select district</option>
-            {punjabDistricts.map((dist) => (
-              <option key={dist} value={dist}>
-                {dist}
-              </option>
-            ))}
-          </select>
+          <div className="flex gap-2">
+            <select
+              id="cs-district"
+              name="district"
+              value={formValues.district}
+              onChange={(e) => onFieldChange("district", e.target.value)}
+              className={selectClass}
+            >
+              <option value="">Select district</option>
+              {punjabDistricts.map((dist) => (
+                <option key={dist} value={dist}>
+                  {dist}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={onDetectDistrict}
+              disabled={detecting}
+              className="min-h-12 shrink-0 rounded-xl border border-[#DCE4D6] bg-[#F5F1E6] px-4 text-sm font-semibold text-[#203B2B] transition-colors hover:bg-[#E5EBDD] disabled:cursor-wait disabled:opacity-60"
+            >
+              {detecting ? "Detecting..." : "📍 Detect"}
+            </button>
+          </div>
+          {locationMessage && (
+            <p role="status" className="mt-2 text-xs font-medium text-[#557A4D]">
+              {locationMessage}
+            </p>
+          )}
         </FormField>
 
         <FormField label="Season" htmlFor="cs-season" required>
