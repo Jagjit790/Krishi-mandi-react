@@ -39,7 +39,9 @@ export async function connectToDatabase() {
   const mongoUri = process.env.MONGODB_URI;
 
   if (!mongoUri) {
-    throw new Error("MONGODB_URI is missing in server/.env");
+    throw new Error(
+      "MONGODB_URI is not configured in environment variables."
+    );
   }
 
   if (cached.conn) {
@@ -73,10 +75,11 @@ export async function connectToDatabase() {
  */
 export async function seedDemoFarmers() {
   for (const demo of DEMO_FARMERS) {
-    const existing = await Farmer.findOne({ krishiId: demo.krishiId });
-    if (!existing) {
-      await Farmer.create(demo);
-    }
+    await Farmer.updateOne(
+      { krishiId: demo.krishiId },
+      { $setOnInsert: demo },
+      { upsert: true }
+    );
   }
 }
 

@@ -285,8 +285,11 @@ npm run dev:client
 
 ## Deployment
 
-- **Frontend (Vercel):** Includes [`vercel.json`](./vercel.json) configured for Vite SPA routing. Set `VITE_BACKEND_URL` (pointing to your hosted Express backend) and `VITE_API_BASE_URL` (Cloudflare Worker URL) in Vercel environment settings.
-- **Backend (Render / Railway):** Deploy `server/` with `npm install` and `npm start`, configuring `PORT`, `MONGODB_URI`, `JWT_SECRET`, and `CLIENT_ORIGIN` (your Vercel frontend URL).
+- **Full-Stack on Vercel (Recommended):** Includes [`vercel.json`](./vercel.json) and `api/[...path].js` so Vercel serves both the Vite React frontend (`dist/`) and the Express backend (`/api/*`) from one deployment. Add these Environment Variables in **Vercel Project Settings → Environment Variables** and redeploy:
+  - `MONGODB_URI` (your MongoDB Atlas connection string)
+  - `JWT_SECRET` (random secret for signing JWTs)
+  - `VITE_API_BASE_URL` (optional; defaults to the Cloudflare Worker URL)
+- **Split Deployment (Vercel + Render):** Alternatively deploy `server/` separately on Render (`npm install` / `npm start` with `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`) and set `VITE_BACKEND_URL` in Vercel.
 - **Cloudflare Worker:** Must remain deployed with `DATA_GOV_API_KEY` and approved frontend origins configured.
 
 ---

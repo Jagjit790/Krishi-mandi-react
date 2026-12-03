@@ -31,7 +31,7 @@ export default [
     },
   },
   {
-    files: ["vite.config.js"],
+    files: ["vite.config.js", "api/**/*.js", "server/**/*.js", "scripts/**/*.mjs"],
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.node,
@@ -42,6 +42,7 @@ export default [
     },
     rules: {
       ...js.configs.recommended.rules,
+      "no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
     },
   },
 ];
