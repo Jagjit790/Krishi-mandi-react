@@ -1,6 +1,6 @@
 import app from "../server/app.js";
 
-// Vercel Serverless catch-all entry point forwarding all /api/* requests to Express
+// Vercel Serverless entry point handling all /api/* routes via vercel.json rewrite
 export default function handler(req, res) {
   return app(req, res);
 }

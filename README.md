@@ -285,7 +285,7 @@ npm run dev:client
 
 ## Deployment
 
-- **Full-Stack on Vercel (Recommended):** Includes [`vercel.json`](./vercel.json) and `api/[...path].js` so Vercel serves both the Vite React frontend (`dist/`) and the Express backend (`/api/*`) from one deployment. Add these Environment Variables in **Vercel Project Settings → Environment Variables** and redeploy:
+- **Full-Stack on Vercel (Recommended):** Includes [`vercel.json`](./vercel.json) and `api/index.js` so Vercel serves both the Vite React frontend (`dist/`) and the Express backend (`/api/*`) from one deployment. Add these Environment Variables in **Vercel Project Settings → Environment Variables** and redeploy:
   - `MONGODB_URI` (your MongoDB Atlas connection string)
   - `JWT_SECRET` (random secret for signing JWTs)
   - `VITE_API_BASE_URL` (optional; defaults to the Cloudflare Worker URL)
